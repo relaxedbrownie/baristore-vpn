@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+import os, urllib.request
+try:
+    with open(os.path.expanduser("~/Documents/.baristore/running")) as f:
+        port, key = f.read().split()[:2]
+    url = "http://127.0.0.1:%s/%s/api/ping" % (port, key)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    print(opener.open(url, timeout=3).read().decode())
+except Exception:
+    pass
