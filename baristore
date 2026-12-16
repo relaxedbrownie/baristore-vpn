@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""`baristore` with VPN switching (bs-vpn 1.5.3): typed, it runs the BariStore Shortcut;
-run by it (bs-vpn-handed), it runs BariStore Off after Quit. With arguments: unchanged.
-Log: ~/Documents/.baristore/bs-vpn.log. Puts itself back after an update."""
+"""`baristore` with VPN switching (bs-vpn 2.1.0, BariStore 1.5.0+): typed (or a BariStore
+link's `baristore open …`), it runs the BariStore Shortcut; run by it (bs-vpn-handed), it
+runs BariStore Off after Quit. Other arguments: unchanged.
+Log: ~/Documents/.baristore/bs-vpn.log. Puts itself back at once after an update."""
 
+import json
 import os
 import subprocess
 import sys
@@ -19,14 +21,7 @@ from baristore import launcher  # noqa: E402
 with open(ME, "rb") as f:
     SOURCE = f.read()
 HANDED = os.path.join(STATE, "bs-vpn-handed")
-PAGE = os.path.join(STATE, "app", "baristore", "page.html")
-# The page stops asking BariStore after Quit (no Reconnecting).
-PATCHES = [
-    ("async function poll() {\n  if (polling) return;\n",
-     "async function poll() {\n  if (polling || window.bsClosed) return;\n"),
-    ("  stopPip();\n  S = null;\n",
-     "  stopPip();\n  S = null;\n  window.bsClosed = true; failures = 0; stopped(false);\n"),
-]
+DONE = threading.Event()
 
 
 def log(text):
@@ -37,33 +32,50 @@ def log(text):
         pass
 
 
-def handed_recently():
-    """Whether the BariStore Shortcut runs this (marker of the last 20 s)."""
+def put_back():
+    """An update copies BariStore's own command over this file: this one goes back."""
     try:
-        recent = time.time() - os.path.getmtime(HANDED) < 20
-        os.remove(HANDED)
-        return recent
-    except OSError:
-        return False
-
-
-def patch_page():
-    try:
-        with open(PAGE, encoding="utf-8") as f:
-            text = f.read()
-        done = text
-        for old, new in PATCHES:
-            if new not in done:
-                if old in done:
-                    done = done.replace(old, new, 1)
-                else:
-                    log("page: a line not found")
-        if done != text:
-            with open(PAGE, "w", encoding="utf-8") as f:
-                f.write(done)
-            log("page patched")
+        with open(ME, "rb") as f:
+            if f.read() == SOURCE:
+                return
+        with open(ME, "wb") as f:
+            f.write(SOURCE)
+        log("put back after an update")
     except OSError:
         pass
+
+
+def keep_putting_back():
+    """Every second while this runs: iOS may end a-Shell before BariStore quits."""
+    while not DONE.wait(1):
+        put_back()
+
+
+def hand(args):
+    """The marker the BariStore Shortcut's `baristore` finds, with these arguments."""
+    with open(HANDED, "w") as f:
+        json.dump({"at": time.time(), "args": args}, f)
+
+
+def handed():
+    """None unless the BariStore Shortcut runs this (marker of the last 20 s); then the
+    arguments `hand` left with it (a link's), or none (the Shortcut's own `touch`)."""
+    try:
+        fresh = time.time() - os.path.getmtime(HANDED) < 20
+        with open(HANDED) as f:
+            text = f.read()
+        os.remove(HANDED)
+    except OSError:
+        return None
+    if not fresh:
+        return None
+    try:
+        d = json.loads(text)
+        if time.time() - d["at"] < 20 and all(isinstance(a, str) for a in d["args"]):
+            return d["args"]
+    except (ValueError, KeyError, TypeError):
+        pass
+    return []
 
 
 def wait_for_work(limit=10):
@@ -105,24 +117,25 @@ def store_running():
 
 
 def main(args):
-    patch_page()
-    if args:
-        log("pass " + " ".join(args))
+    threading.Thread(target=keep_putting_back, daemon=True, name="bs-vpn-keep").start()
+    if args and args[0] != "open":
+        log("pass " + args[0])
         return launcher.run(args)
-    from_shortcut = handed_recently()
-    if from_shortcut:
+    saved = handed()
+    if saved is not None:
         # Erases a-Shell's "Executing Shortcut: baristore" line.
         sys.stdout.write("\r\033[2K\033[1A\033[2K")
         sys.stdout.flush()
+        args = args or saved
     if store_running():
-        log("already running")
+        log("already running" + (": a link" if args else ""))
         return launcher.run(args)
-    if not from_shortcut:
-        log("typed: BariStore Shortcut")
-        open(HANDED, "w").close()
+    if saved is None:
+        log("typed%s: BariStore Shortcut" % (" (a link)" if args else ""))
+        hand(args)
         shortcut("BariStore")
         return 0
-    log("store starts")
+    log("store starts" + (" with a link" if args else ""))
     code = launcher.run(args)
     log("store closed: BariStore Off")
     wait_for_work()
@@ -133,11 +146,6 @@ def main(args):
 try:
     code = main(sys.argv[1:])
 finally:
-    try:
-        with open(ME, "rb") as f:
-            if f.read() != SOURCE:
-                with open(ME, "wb") as g:
-                    g.write(SOURCE)
-    except OSError:
-        pass
+    DONE.set()
+    put_back()
 sys.exit(code)
