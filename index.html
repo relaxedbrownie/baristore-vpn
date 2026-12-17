@@ -22,7 +22,7 @@
 <body>
 <main>
   <h1>BariStore 파일 받기</h1>
-  <p>a-Shell mini에서 열지 물으면 <b>열기</b>를 눌러요. 버튼이 안 되면 명령을 복사해 a-Shell mini에 붙여 넣고 엔터를 눌러요.</p>
+  <p>a-Shell mini에서 열지 물으면 <b>열기</b>를 누르세요. 버튼이 안 되면 명령을 복사해 a-Shell mini에 붙여 넣고 엔터를 누르세요.</p>
 
   <section>
     <h2>1. 파일 3개 받기</h2>
@@ -64,7 +64,7 @@
       const text = CMD[b.dataset.cmd];
       let ok = false;
       try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = fallbackCopy(text); }
-      b.textContent = ok ? "✓ 복사했어요" : "복사하지 못했어요";
+      b.textContent = ok ? "✓ 복사했습니다" : "복사하지 못했습니다";
       b.classList.toggle("done", ok);
       setTimeout(() => { b.textContent = "명령 복사"; b.classList.remove("done"); }, 2000);
     });
