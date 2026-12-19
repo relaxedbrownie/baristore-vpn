@@ -5,6 +5,6 @@ try:
         port, key = f.read().split()[:2]
     url = "http://127.0.0.1:%s/%s/api/ping" % (port, key)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    print(opener.open(url, timeout=3).read().decode())
+    print(opener.open(url, timeout=5).read().decode())
 except Exception:
     pass
