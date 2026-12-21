@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""`baristore` with VPN switching (bs-vpn 2.1.1, BariStore 1.5.0+): typed (or a BariStore
-link's `baristore open …`), it runs the BariStore Shortcut; run by it (bs-vpn-handed), it
-runs BariStore Off after Quit. Other arguments: unchanged.
+"""`baristore` with VPN switching (bs-vpn 2.2.0, BariStore 1.5.0+): typed (or a BariStore
+link's `baristore open …`, or `module …`, `action …`, `--safe-mode`), it runs the BariStore
+Shortcut; run by it (bs-vpn-handed), it runs BariStore Off after Quit. Other arguments
+(`module list` too): unchanged.
 Log: ~/Documents/.baristore/bs-vpn.log. Puts itself back at once after an update."""
 
 import json
@@ -113,7 +114,8 @@ def store_running():
 
 def main(args):
     threading.Thread(target=keep_putting_back, daemon=True, name="bs-vpn-keep").start()
-    if args and args[0] != "open":
+    if args and (args[0] not in ("open", "module", "action", "--safe-mode")
+                 or args == ["module", "list"]):
         log("pass " + args[0])
         return launcher.run(args)
     saved = handed()
