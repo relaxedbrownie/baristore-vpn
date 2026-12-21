@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`baristore` with VPN switching (bs-vpn 2.1.0, BariStore 1.5.0+): typed (or a BariStore
+"""`baristore` with VPN switching (bs-vpn 2.1.1, BariStore 1.5.0+): typed (or a BariStore
 link's `baristore open …`), it runs the BariStore Shortcut; run by it (bs-vpn-handed), it
 runs BariStore Off after Quit. Other arguments: unchanged.
 Log: ~/Documents/.baristore/bs-vpn.log. Puts itself back at once after an update."""
@@ -79,15 +79,10 @@ def handed():
 
 
 def wait_for_work(limit=10):
-    """Python ends only after its worker pools (even as daemons) and non-daemon threads:
-    until then a-Shell is busy and opens BariStore Off's command in a new window."""
-    try:
-        from concurrent.futures.thread import _threads_queues as pooled
-    except ImportError:
-        pooled = {}
+    """Python ends only after its non-daemon threads (worker pools too): until then a-Shell
+    is busy and opens BariStore Off's command in a new window."""
     start = time.time()
-    while any(t is not threading.main_thread() and t.is_alive()
-              and (not t.daemon or t in pooled or t.name.startswith("ThreadPoolExecutor"))
+    while any(t is not threading.main_thread() and t.is_alive() and not t.daemon
               for t in threading.enumerate()):
         if time.time() - start > limit:
             log("still busy after %d s" % limit)
@@ -111,7 +106,7 @@ def store_running():
             port, key = f.read().split()[:2]
         url = "http://127.0.0.1:%s/%s/api/ping" % (port, key)
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        return b"pid" in opener.open(url, timeout=3).read()
+        return b"pid" in opener.open(url, timeout=5).read()
     except Exception:
         return False
 
